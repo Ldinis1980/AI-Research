@@ -1,5 +1,6 @@
 .DS_Store
 data/results.csv
+data/results_table.csv
 *.aux
 *.log
 *.out

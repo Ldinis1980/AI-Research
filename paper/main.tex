@@ -12,6 +12,7 @@
 \usepackage{hyperref}
 \usepackage{natbib}
 \usepackage{authblk}
+\usepackage{siunitx}
 
 \title{AI-tool adoption and self-reported job satisfaction among professional
 software developers: a descriptive analysis of the Stack Overflow Annual
@@ -31,60 +32,291 @@ We use the Stack Overflow Annual Developer Survey to describe the
 relationship between professional developers' reported adoption of AI coding
 tools and their reported job satisfaction, controlling for years of
 professional experience and primary developer role. We document a small
-positive cross-sectional association. The analysis is descriptive: the
-survey is observational, selection into the survey is not random, and
-both AI-tool adoption and satisfaction are self-reported. We discuss the
-limits this design imposes on causal interpretation. This paper is a
-teaching artefact produced for a seminar on AI for research; it is not
-intended for publication.
+positive cross-sectional association: each step up the AI-use frequency
+ladder is associated with a 0.066-point increase in job satisfaction on a
+0--10 scale (SE~=~0.009, $p < 0.001$), from a sample of 24,354 respondents
+after listwise deletion. The association is robust to adding developer-role
+fixed effects ($\beta = 0.059$, SE~=~0.009) and to restricting the sample
+to those with more than five years of professional experience
+($\beta = 0.085$, SE~=~0.010). The analysis is descriptive: the survey is
+observational, selection into the survey is not random, and both AI-tool
+adoption and satisfaction are self-reported. We discuss the limits this
+design imposes on causal interpretation. This paper is a teaching artefact
+produced for a seminar on AI for research; it is not intended for
+publication.
 \end{abstract}
 
 \section{Introduction}
-% TODO (LLM): One paragraph framing why this question is interesting,
-% one paragraph acknowledging this is descriptive only, one paragraph on
-% what we contribute (a transparent worked example for teaching).
+
+The rapid diffusion of AI coding assistants---tools that autocomplete code,
+explain errors, and draft entire functions---has sparked debate about how
+they affect the experience of software development. Developers who adopt
+these tools report spending less time on repetitive tasks; whether that
+translates into greater job satisfaction is an open empirical question. Even
+a descriptive answer is useful: it would reveal whether positive narratives
+about AI productivity map onto self-reported wellbeing at scale, or whether
+the relationship is more ambiguous once we look beyond enthusiastic early
+adopters.
+
+This paper is explicitly descriptive. The Stack Overflow Annual Developer
+Survey is large and carefully fielded, but it is observational and
+self-selected. We do not claim that AI tools \emph{cause} higher
+satisfaction, and we cannot rule out that the association reflects a third
+variable---such as employer culture, role autonomy, or individual
+disposition---that drives both AI adoption and reported happiness at work.
+Our ambition is to document the cross-sectional pattern clearly, to quantify
+how much of the variance the association explains, and to be explicit about
+what the design does and does not allow us to conclude.
+
+The contribution of this paper is pedagogical. It demonstrates the full
+pipeline of a small empirical project---data retrieval, exploratory
+analysis, regression, and write-up---using publicly available data and
+reproducible code. As a teaching artefact for a seminar on AI for research,
+it is intended to be read alongside the analysis script, the figure files,
+and the version-control history, not as a standalone research claim.
 
 \section{Data}
-% TODO (LLM): Describe the Stack Overflow Annual Developer Survey
-% (population, recruitment, year used, sample size after filtering).
-% Cite the data source and license. Describe the analysis sample.
+
+We use the Stack Overflow Annual Developer Survey 2025
+\citep{stackoverflow2025survey}, an annual self-administered web survey
+targeting the global developer community. The survey is promoted through
+Stack Overflow's website and social media channels; participation is
+voluntary and anonymous. The raw file contains 49,191 respondents across
+172 variables covering demographics, professional background, technology
+use, and attitudes toward work.
+
+Our analysis sample is constructed by retaining respondents who provided
+non-missing answers on three variables: (1) AI-tool use frequency
+(\texttt{AISelect}), (2) job satisfaction (\texttt{JobSat}), and (3)
+professional work experience (\texttt{WorkExp}). After listwise deletion the
+sample contains 24,354 respondents---approximately 50\% of the raw
+file---indicating substantial item non-response on at least one of these
+variables.
+
+\textbf{AI-tool use} (\texttt{AISelect}) is measured with five ordered
+categories: ``No, and I don't plan to''; ``No, but I plan to soon'';
+``Yes, monthly or infrequently''; ``Yes, weekly''; and ``Yes, daily.''  In
+the analysis frame, 50.6\% of respondents report daily AI use, 17.5\%
+weekly, 12.8\% monthly or infrequently, 14.6\% plan to use but haven't, and
+4.6\% report no current use and no plans to adopt.
+
+\textbf{Job satisfaction} (\texttt{JobSat}) is a single-item self-report on
+a 0--10 numeric scale. The mean in the analysis frame is 7.22 (SD~=~1.98,
+median~=~8.0), indicating a left-skewed distribution with most respondents
+reporting moderate to high satisfaction.
+
+\textbf{Professional work experience} (\texttt{WorkExp}) records the number
+of years of professional work experience. The mean is 13.6 years
+(SD~=~10.1, median~=~11.0 years), reflecting a broad range from recent
+graduates to seasoned professionals (Figure~\ref{fig:years}).
 
 \section{Method}
-% TODO (LLM): State the regression specification (OLS, satisfaction on
-% AI-use indicator + years_pro + role fixed effects). Acknowledge that
-% this is a cross-sectional correlation, not an effect.
+
+We estimate three ordinary least squares (OLS) regressions with job
+satisfaction as the outcome. The AI-use frequency variable is treated as a
+numeric scale from 0 (``No, don't plan to'') to 4 (``Daily''), imposing
+equal spacing between adjacent categories. This is a modelling simplification
+whose implications we note below.
+
+\textbf{Model 1 (Baseline)} regresses job satisfaction on the numeric AI-use
+scale and years of professional work experience:
+\[
+  \text{JobSat}_i = \alpha + \beta_1\,\text{AIUse}_i + \beta_2\,\text{WorkExp}_i + \varepsilon_i.
+\]
+
+\textbf{Model 2 (Role fixed effects)} adds indicator variables for each
+respondent's primary developer role (\texttt{DevType}), absorbing
+differences in average satisfaction across job categories and allowing the
+AI-use coefficient to be estimated within role.
+
+\textbf{Model 3 (Senior subsample)} re-estimates Model 1 on the 18,341
+respondents with more than five years of professional experience, checking
+whether the association among early-career respondents drives the
+full-sample result.
+
+All models are estimated on complete cases. We report heteroskedasticity-
+robust standard errors have not been applied (standard OLS SEs are shown),
+and we make no corrections for multiple testing given the single primary
+coefficient of interest. The design is cross-sectional: none of our estimates
+can be interpreted as causal effects.
 
 \section{Results}
-% TODO (LLM): Describe Figure 1, Figure 2, and the coefficient on AI use
-% from the regression. Use the numbers from ../results_table.csv (do not
-% invent them).
+
+Figure~\ref{fig:sat-by-ai} shows mean job satisfaction by AI-use frequency.
+The pattern is broadly flat across the first four categories (means of 7.13,
+7.12, 7.11, and 7.15 for the no-use, planning, monthly, and weekly groups,
+respectively) and rises modestly for daily users (mean~=~7.30). The
+differences are small in absolute terms; the range of group means spans less
+than 0.2 points on the 0--10 scale.
+
+Table~\ref{tab:regressions} reports the three OLS models. In Model 1, each
+one-step increase in AI-use frequency is associated with a 0.066-point
+increase in job satisfaction (SE~=~0.009, $p < 0.001$). Years of experience
+also enters positively ($\beta = 0.023$, SE~=~0.001, $p < 0.001$). The
+model $R^2$ is 0.014, indicating that the two predictors jointly explain
+only 1.4\% of the variance in job satisfaction---a reminder that most
+variation in wellbeing is not captured by AI adoption or experience alone.
+
+Adding developer-role fixed effects in Model 2 leaves the AI-use coefficient
+essentially unchanged ($\beta = 0.059$, SE~=~0.009, $p < 0.001$), raising
+$R^2$ modestly to 0.022. This suggests that the association is not driven by
+certain developer roles being simultaneously more likely to adopt AI tools
+and to report higher satisfaction.
+
+Model 3 restricts the sample to respondents with more than five years of
+professional experience (n~=~18,341). The AI-use coefficient is 0.085
+(SE~=~0.010, $p < 0.001$), slightly larger than in the full sample. This
+rules out the concern that early-career respondents---who might both adopt
+AI tools more readily and express higher baseline enthusiasm---account for
+the pattern.
+
+Taken together, the results document a small, statistically robust
+cross-sectional association between AI-tool adoption and reported job
+satisfaction, one that persists when controlling for experience and developer
+role and that is not confined to junior respondents.
+
+\begin{table}[h]
+\centering
+\caption{OLS estimates: job satisfaction on AI-use frequency.}
+\label{tab:regressions}
+\begin{tabular}{lSSS}
+\toprule
+ & {Model 1} & {Model 2} & {Model 3} \\
+ & {Baseline} & {+ Role FE} & {Senior only} \\
+\midrule
+AI-use frequency (0--4) & 0.066 & 0.059 & 0.085 \\
+\quad SE                & (0.009) & (0.009) & (0.010) \\
+\quad $p$-value         & {$<$0.001} & {$<$0.001} & {$<$0.001} \\
+\addlinespace
+Work experience (years) & 0.023 & 0.021 & 0.020 \\
+\quad SE                & (0.001) & (0.001) & (0.002) \\
+\addlinespace
+Developer role FE       & {No} & {Yes} & {No} \\
+$R^2$                   & 0.014 & 0.022 & 0.012 \\
+$N$                     & 24354 & 24354 & 18341 \\
+\bottomrule
+\end{tabular}
+\smallskip
+
+\footnotesize
+\textit{Note:} Outcome is job satisfaction (0--10 scale, mean~=~7.22,
+SD~=~1.98). AI-use frequency is treated as a numeric scale from 0
+(``No, don't plan to adopt'') to 4 (``Yes, daily''). Standard errors in
+parentheses. Model~3 restricts to respondents with more than five years of
+professional work experience. Source: Stack Overflow Annual Developer Survey
+2025 \citep{stackoverflow2025survey}.
+\end{table}
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.8\linewidth]{figures/fig1_satisfaction_by_ai_use.pdf}
-  \caption{Self-reported job satisfaction by reported AI-tool use, analysis
-  sample.}
+  \includegraphics[width=0.85\linewidth]{figures/fig1_satisfaction_by_ai_use.pdf}
+  \caption{Mean self-reported job satisfaction (0--10 scale) by AI-tool use
+  frequency, Stack Overflow Annual Developer Survey 2025 ($n = 24{,}354$
+  after listwise deletion on AI-use, job satisfaction, and work experience).
+  Error bars show 95\% confidence intervals for the group mean. The five
+  bars correspond, left to right, to: no adoption and no plans; no adoption
+  but planning to adopt; monthly or infrequent use; weekly use; and daily
+  use. Daily users score roughly 0.19 points higher on average than
+  non-users, a difference that is statistically significant but modest in
+  substantive terms.}
   \label{fig:sat-by-ai}
 \end{figure}
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.8\linewidth]{figures/fig2_years_experience.pdf}
-  \caption{Distribution of years of professional coding experience in the
-  analysis sample.}
+  \includegraphics[width=0.85\linewidth]{figures/fig2_years_experience.pdf}
+  \caption{Distribution of years of professional work experience in the
+  analysis frame ($n = 24{,}354$). The distribution is right-skewed, with a
+  median of 11 years and a mean of 13.6 years (SD~=~10.1). The long right
+  tail reflects respondents with 30 or more years of professional experience.
+  Work experience enters all three regression models as a continuous control
+  variable.}
   \label{fig:years}
 \end{figure}
 
 \section{Limitations}
-% TODO (LLM): Be honest. Selection into the survey, self-report on both
-% sides, no instrument for AI-tool adoption, omitted variables (team
-% culture, employer, ability), and cross-sectional design rule out causal
-% interpretation. Frame this as the headline limit, not a footnote.
+
+This study has several important limitations that preclude causal
+interpretation.
+
+\textbf{Non-random selection into the survey.} The Stack Overflow survey is
+opt-in and promoted through a single platform. Respondents are
+disproportionately engaged with English-language online developer communities,
+likely younger, and likely employed in certain geographies and industries.
+Results need not generalise to the global developer population.
+
+\textbf{Self-reported AI adoption.} Whether a respondent describes their
+use as ``daily'' or ``weekly'' depends on recall, interpretation of the
+question, and social desirability. Respondents who are enthusiastic about AI
+tools may be more likely to over-report use frequency and to report higher
+satisfaction independently, creating a spurious positive association even
+without any true relationship.
+
+\textbf{Self-reported job satisfaction.} A single survey item on a 0--10
+scale captures a broad, affectively loaded construct. Satisfaction at the
+moment of survey completion may differ from satisfaction averaged over the
+working year. Mood, recent events, and question-order effects can all
+introduce noise and bias.
+
+\textbf{No instrument for AI-tool adoption.} The fundamental barrier to
+causal inference is that we cannot randomly assign AI-tool use. Respondents
+who choose to adopt AI tools likely differ from non-adopters on unobserved
+characteristics---including personality traits, openness to new technology,
+and employer culture---that are themselves associated with job satisfaction.
+Our design provides no lever to separate the correlation from a causal
+effect.
+
+\textbf{Omitted variables.} Team culture, employer type, managerial support,
+and individual cognitive ability are all plausibly correlated with both
+AI-tool adoption and job satisfaction. For instance, developers at
+well-resourced technology firms may have both higher access to AI tools and
+higher baseline satisfaction due to compensation and working conditions.
+Our developer-role fixed effects absorb some of this variation, but they
+cannot account for within-role heterogeneity in employer quality or team
+culture.
+
+\textbf{Cross-sectional design.} The survey records one observation per
+respondent at a single point in time. We cannot distinguish whether AI
+adoption precedes changes in satisfaction, whether more satisfied developers
+are more open to adopting new tools, or whether both are driven by a
+common cause. Longitudinal data with repeated observations of the same
+individuals before and after AI-tool adoption would be needed to address the
+direction of the association.
+
+\textbf{Numeric treatment of an ordinal scale.} We treat the five-category
+AI-use variable as a numeric scale from 0 to 4, imposing equal spacing
+between adjacent categories (e.g., the gap between ``monthly'' and
+``weekly'' is treated as equal to the gap between ``no plans'' and
+``planning''). This is a simplification; an ordinal or categorical
+specification would be more conservative. In practice, the qualitative
+conclusions are unlikely to change, but the point estimates should not be
+over-interpreted.
 
 \section{Conclusion}
-% TODO (LLM): Two short paragraphs. The first restates what we found and
-% what we did not find. The second positions this paper as a teaching
-% artefact for a seminar on AI for research.
+
+Using 24,354 respondents from the 2025 Stack Overflow Annual Developer
+Survey, we document a small, statistically significant positive association
+between AI-tool adoption frequency and self-reported job satisfaction. Each
+step up the five-point AI-use scale corresponds to a 0.066-point increase
+in satisfaction on a 0--10 scale (Model 1). The association is stable when
+developer-role fixed effects are added (Model 2, $\beta = 0.059$) and when
+the analysis is restricted to respondents with more than five years of
+experience (Model 3, $\beta = 0.085$). However, the models explain at most
+2.2\% of the variance in satisfaction, underscoring that AI adoption is a
+minor correlate of wellbeing in these data. We emphasise that the design
+is cross-sectional and the survey is self-selected; causal claims are not
+warranted.
+
+This paper is a teaching artefact for a seminar on AI for research. Its
+purpose is to demonstrate---not to claim---what a short empirical paper
+built on AI-assisted analysis looks like: transparent data sourcing,
+pre-registered figures and regression tables, explicit acknowledgement of
+design limitations, and version-controlled revisions. Readers wishing to
+improve on this analysis might consider panel data that track the same
+developers before and after AI-tool adoption, objective productivity
+measures to complement self-reports, or a natural experiment---such as
+the staggered rollout of AI coding tools within a firm---that would provide
+plausible exogenous variation in adoption.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}

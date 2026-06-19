@@ -1,7 +1,8 @@
 """
-Stack Overflow Developer Survey — descriptive analysis
+Stack Overflow Developer Survey — descriptive analysis and regressions
 Produces: paper/figures/fig1_satisfaction_by_ai_use.pdf
           paper/figures/fig2_years_experience.pdf
+          data/results_table.csv
 """
 
 import pandas as pd
@@ -12,30 +13,19 @@ import matplotlib.pyplot as plt
 import statsmodels.formula.api as smf
 import os
 
-# ── paths ──────────────────────────────────────────────────────────────────
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV  = os.path.join(BASE, "data", "results.csv")
 FIG  = os.path.join(BASE, "paper", "figures")
 os.makedirs(FIG, exist_ok=True)
 
-# ── 1. load ─────────────────────────────────────────────────────────────────
+# ── 1. load ──────────────────────────────────────────────────────────────────
 df_raw = pd.read_csv(CSV, low_memory=False)
 print(f"Raw data: {len(df_raw):,} rows × {len(df_raw.columns)} columns")
-print()
-print("Key columns present:")
+
 for col in ["AISelect", "JobSat", "YearsCode", "WorkExp", "DevType"]:
-    present = col in df_raw.columns
-    print(f"  {col}: {'YES' if present else 'MISSING'}")
-print()
+    print(f"  {col}: {'YES' if col in df_raw.columns else 'MISSING'}")
 
-# note: survey has no YearsCodePro; WorkExp = professional work experience (years)
-# ── 2. analysis frame ───────────────────────────────────────────────────────
-COLS = ["AISelect", "JobSat", "WorkExp", "YearsCode", "DevType"]
-df = df_raw[COLS].dropna(subset=["AISelect", "JobSat", "WorkExp"])
-print(f"Analysis frame (AISelect + JobSat + WorkExp non-missing): {len(df):,} rows")
-print()
-
-# ── 3. ordered AI-use variable ──────────────────────────────────────────────
+# ── 2. analysis frame ─────────────────────────────────────────────────────────
 ai_order = [
     "No, and I don't plan to",
     "No, but I plan to soon",
@@ -43,73 +33,93 @@ ai_order = [
     "Yes, I use AI tools weekly",
     "Yes, I use AI tools daily",
 ]
-# keep only recognised categories
+COLS = ["AISelect", "JobSat", "WorkExp", "YearsCode", "DevType"]
+df = df_raw[COLS].dropna(subset=["AISelect", "JobSat", "WorkExp"])
 df = df[df["AISelect"].isin(ai_order)].copy()
 df["AIUse"] = pd.Categorical(df["AISelect"], categories=ai_order, ordered=True)
-df["AIUse_num"] = df["AIUse"].cat.codes   # 0–4
+df["AIUse_num"] = df["AIUse"].cat.codes  # 0–4
 
-print(f"After filtering to known AISelect values: {len(df):,} rows")
-print()
+# Primary role (first entry in semicolon-separated field)
+df["DevType_primary"] = df["DevType"].str.split(";").str[0].str.strip()
+df["DevType_primary"] = df["DevType_primary"].fillna("Unknown")
 
-# ── 4. mean & median satisfaction by AI-use ─────────────────────────────────
+print(f"\nAnalysis frame: {len(df):,} rows")
+
+# ── 3. satisfaction by AI-use ─────────────────────────────────────────────────
 sat_stats = (
     df.groupby("AIUse", observed=True)["JobSat"]
     .agg(n="count", mean="mean", median="median")
     .reset_index()
 )
-print("=== Satisfaction by AI-use category ===")
+print("\n=== Satisfaction by AI-use category ===")
 print(sat_stats.to_string(index=False))
-print()
 
-# ── 5. OLS: JobSat ~ AIUse_num + WorkExp ────────────────────────────────────
-model = smf.ols("JobSat ~ AIUse_num + WorkExp", data=df).fit()
-coef  = model.params["AIUse_num"]
-se    = model.bse["AIUse_num"]
-pval  = model.pvalues["AIUse_num"]
-r2    = model.rsquared
-print("=== OLS: JobSat ~ AIUse_num + WorkExp ===")
-print(f"  AIUse_num  coef={coef:.4f}  SE={se:.4f}  p={pval:.4f}")
-print(f"  WorkExp    coef={model.params['WorkExp']:.4f}  SE={model.bse['WorkExp']:.4f}  p={model.pvalues['WorkExp']:.4f}")
-print(f"  R²={r2:.4f}  N={int(model.nobs):,}")
-print()
+# ── 4. regressions ────────────────────────────────────────────────────────────
+# Model 1: baseline
+m1 = smf.ols("JobSat ~ AIUse_num + WorkExp", data=df).fit()
 
-# ── 6. additional descriptives ───────────────────────────────────────────────
-print("=== Additional descriptives ===")
-print(f"JobSat  mean={df['JobSat'].mean():.2f}  median={df['JobSat'].median():.1f}  sd={df['JobSat'].std():.2f}  range=[{df['JobSat'].min():.0f}, {df['JobSat'].max():.0f}]")
+# Model 2: add DevType fixed effects (C() notation)
+m2 = smf.ols("JobSat ~ AIUse_num + WorkExp + C(DevType_primary)", data=df).fit()
+
+# Model 3: robustness — restrict to respondents with >5 years experience
+df_senior = df[df["WorkExp"] > 5].copy()
+m3 = smf.ols("JobSat ~ AIUse_num + WorkExp", data=df_senior).fit()
+
+print("\n=== Model 1: baseline OLS ===")
+print(f"  AIUse_num  coef={m1.params['AIUse_num']:.4f}  SE={m1.bse['AIUse_num']:.4f}  p={m1.pvalues['AIUse_num']:.4f}")
+print(f"  WorkExp    coef={m1.params['WorkExp']:.4f}  SE={m1.bse['WorkExp']:.4f}  p={m1.pvalues['WorkExp']:.4f}")
+print(f"  R²={m1.rsquared:.4f}  N={int(m1.nobs):,}")
+
+print("\n=== Model 2: with DevType fixed effects ===")
+print(f"  AIUse_num  coef={m2.params['AIUse_num']:.4f}  SE={m2.bse['AIUse_num']:.4f}  p={m2.pvalues['AIUse_num']:.4f}")
+print(f"  WorkExp    coef={m2.params['WorkExp']:.4f}  SE={m2.bse['WorkExp']:.4f}  p={m2.pvalues['WorkExp']:.4f}")
+print(f"  R²={m2.rsquared:.4f}  N={int(m2.nobs):,}")
+
+print("\n=== Model 3: robustness (WorkExp > 5 years) ===")
+print(f"  AIUse_num  coef={m3.params['AIUse_num']:.4f}  SE={m3.bse['AIUse_num']:.4f}  p={m3.pvalues['AIUse_num']:.4f}")
+print(f"  WorkExp    coef={m3.params['WorkExp']:.4f}  SE={m3.bse['WorkExp']:.4f}  p={m3.pvalues['WorkExp']:.4f}")
+print(f"  R²={m3.rsquared:.4f}  N={int(m3.nobs):,}")
+
+# ── 5. save results table ─────────────────────────────────────────────────────
+records = []
+for label, model, note in [
+    ("Baseline OLS", m1, "AIUse_num + WorkExp"),
+    ("With DevType FE", m2, "AIUse_num + WorkExp + DevType FE"),
+    ("Senior only (>5 yrs)", m3, "AIUse_num + WorkExp, WorkExp>5"),
+]:
+    records.append({
+        "model": label,
+        "specification": note,
+        "n": int(model.nobs),
+        "coef_AIUse": round(model.params["AIUse_num"], 4),
+        "se_AIUse": round(model.bse["AIUse_num"], 4),
+        "pval_AIUse": round(model.pvalues["AIUse_num"], 4),
+        "coef_WorkExp": round(model.params["WorkExp"], 4),
+        "se_WorkExp": round(model.bse["WorkExp"], 4),
+        "pval_WorkExp": round(model.pvalues["WorkExp"], 4),
+        "r2": round(model.rsquared, 4),
+    })
+
+sat_records = sat_stats.copy()
+sat_records.columns = ["ai_use_category", "n", "mean_jobsat", "median_jobsat"]
+
+results_path = os.path.join(BASE, "data", "results_table.csv")
+pd.DataFrame(records).to_csv(results_path, index=False)
+print(f"\nSaved results_table.csv to {results_path}")
+
+# ── 6. additional descriptives ────────────────────────────────────────────────
+print("\n=== Additional descriptives ===")
+print(f"JobSat  mean={df['JobSat'].mean():.2f}  median={df['JobSat'].median():.1f}  sd={df['JobSat'].std():.2f}")
 print(f"WorkExp mean={df['WorkExp'].mean():.1f}  median={df['WorkExp'].median():.1f}  sd={df['WorkExp'].std():.1f} years")
 
-print()
-print("AISelect distribution in analysis frame:")
-print(df["AISelect"].value_counts().to_string())
-
 top_roles = df_raw["DevType"].dropna().str.split(";").explode().str.strip().value_counts().head(8)
-print()
-print("Top developer roles (full raw sample, multi-select exploded):")
+print("\nTop developer roles (full raw sample):")
 print(top_roles.to_string())
 
-# share who use AI daily among each DevType (top 5 roles)
-print()
-top5 = top_roles.head(5).index.tolist()
-df_roles = df_raw[["DevType","AISelect"]].dropna()
-df_roles = df_roles[df_roles["AISelect"].isin(ai_order)].copy()
-df_roles["DevType_primary"] = df_roles["DevType"].str.split(";").str[0].str.strip()
-df_roles_top = df_roles[df_roles["DevType_primary"].isin(top5)]
-daily_by_role = (
-    df_roles_top.groupby("DevType_primary")["AISelect"]
-    .apply(lambda s: (s == "Yes, I use AI tools daily").mean())
-    .sort_values(ascending=False)
-)
-print("Share using AI daily by primary role (top 5 roles):")
-print(daily_by_role.round(3).to_string())
+# ── 7. Figure 1 ───────────────────────────────────────────────────────────────
+short_labels = ["No, don't\nplan to", "No, but\nplan to", "Monthly /\ninfrequent", "Weekly", "Daily"]
+se_vals = df.groupby("AIUse", observed=True)["JobSat"].sem().values
 
-# ── 7. Figure 1: mean satisfaction by AI-use (bar chart) ────────────────────
-short_labels = [
-    "No, don't\nplan to",
-    "No, but\nplan to",
-    "Monthly /\ninfrequent",
-    "Weekly",
-    "Daily",
-]
 fig, ax = plt.subplots(figsize=(8, 5))
 bars = ax.bar(
     short_labels,
@@ -118,21 +128,12 @@ bars = ax.bar(
     edgecolor="white",
     width=0.6,
 )
-# error bars: ±1 SD / sqrt(n)
-se_vals = df.groupby("AIUse", observed=True)["JobSat"].sem().values
-ax.errorbar(
-    x=range(len(short_labels)),
-    y=sat_stats["mean"],
-    yerr=se_vals * 1.96,
-    fmt="none",
-    color="black",
-    capsize=4,
-    linewidth=1.2,
-)
+ax.errorbar(range(len(short_labels)), sat_stats["mean"], yerr=se_vals * 1.96,
+            fmt="none", color="black", capsize=4, linewidth=1.2)
 ax.set_ylim(0, 10)
 ax.set_ylabel("Mean job satisfaction (0–10)", fontsize=11)
 ax.set_xlabel("AI tool use frequency", fontsize=11)
-ax.set_title("Job Satisfaction by AI Tool Use\n(Stack Overflow Developer Survey)", fontsize=12)
+ax.set_title("Job Satisfaction by AI Tool Use\n(Stack Overflow Developer Survey 2025)", fontsize=12)
 ax.spines["top"].set_visible(False)
 ax.spines["right"].set_visible(False)
 for bar, n in zip(bars, sat_stats["n"]):
@@ -140,32 +141,26 @@ for bar, n in zip(bars, sat_stats["n"]):
             ha="center", va="bottom", fontsize=7.5, color="white", rotation=90)
 plt.tight_layout()
 fig.savefig(os.path.join(FIG, "fig1_satisfaction_by_ai_use.pdf"), bbox_inches="tight")
+fig.savefig(os.path.join(FIG, "fig1_satisfaction_by_ai_use.png"), bbox_inches="tight", dpi=150)
 plt.close()
-print()
-print("Saved fig1_satisfaction_by_ai_use.pdf")
+print("\nSaved fig1_satisfaction_by_ai_use.pdf/.png")
 
-# ── 8. Figure 2: distribution of years of professional experience ────────────
+# ── 8. Figure 2 ───────────────────────────────────────────────────────────────
 fig, ax = plt.subplots(figsize=(8, 5))
 we = df["WorkExp"].dropna()
-bins = range(0, int(we.max()) + 2, 1)
-ax.hist(we, bins=bins, color="#1f77b4", edgecolor="white", alpha=0.85)
+ax.hist(we, bins=range(0, int(we.max()) + 2, 1), color="#1f77b4", edgecolor="white", alpha=0.85)
 ax.axvline(we.median(), color="#d62728", linewidth=1.5, linestyle="--",
            label=f"Median = {we.median():.0f} yrs")
 ax.axvline(we.mean(), color="#ff7f0e", linewidth=1.5, linestyle=":",
            label=f"Mean = {we.mean():.1f} yrs")
 ax.set_xlabel("Years of professional work experience", fontsize=11)
 ax.set_ylabel("Number of respondents", fontsize=11)
-ax.set_title("Distribution of Professional Work Experience\n(analysis frame, n={:,})".format(len(df)), fontsize=12)
+ax.set_title(f"Distribution of Professional Work Experience\n(analysis frame, n={len(df):,})", fontsize=12)
 ax.legend(fontsize=10)
 ax.spines["top"].set_visible(False)
 ax.spines["right"].set_visible(False)
 plt.tight_layout()
 fig.savefig(os.path.join(FIG, "fig2_years_experience.pdf"), bbox_inches="tight")
+fig.savefig(os.path.join(FIG, "fig2_years_experience.png"), bbox_inches="tight", dpi=150)
 plt.close()
-print("Saved fig2_years_experience.pdf")
-
-print()
-print("=== Figure paths ===")
-for f in ["fig1_satisfaction_by_ai_use.pdf", "fig2_years_experience.pdf"]:
-    path = os.path.join(FIG, f)
-    print(f"  {path}  exists={os.path.exists(path)}")
+print("Saved fig2_years_experience.pdf/.png")
